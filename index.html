@@ -1046,6 +1046,16 @@ function workToPub(w){
 }
 const PRE_SRC=/ssrn|arxiv|research ?square|preprints?\.org|medrxiv|biorxiv|osf|techrxiv|engrxiv|authorea|zenodo|figshare|sciencedirect preprint/i;
 function isPreprintWork(w){const src=(w.primary_location&&w.primary_location.source&&w.primary_location.source.display_name)||"";const d=normDoi(w.doi);return w.type==="preprint"||PRE_SRC.test(src)||/^10\.2139\/ssrn|^10\.48550\/arxiv|^10\.21203\/rs|^10\.20944\/preprints|^10\.31219\/osf|^10\.5281\/zenodo/.test(d)}
+const RECENT_DAYS=61;
+function workDate(w){return w.publication_date||(w.publication_year?w.publication_year+"-01-01":"")}
+function isRecentWork(w){const d=new Date(workDate(w)+"T12:00:00");return !isNaN(d)&&(Date.now()-d)/864e5<=RECENT_DAYS}
+function autoPubs(){return detectedNew().map(w=>({...workToPub(w),auto:true,recent:isRecentWork(w)&&!isPreprintWork(w)}))}
+function mergedPubs(){
+  // auto items join their normal section (except recent journal papers, shown under "Newly published"); placed by year
+  const out=data.publications.slice();
+  autoPubs().filter(a=>!a.recent).forEach(a=>{const y=+a.year||0;let k=out.findIndex(p=>p.type===a.type&&(+p.year||0)<y);if(k<0){const last=out.map(p=>p.type).lastIndexOf(a.type);k=last<0?out.length:last+1}out.splice(k,0,a)});
+  return out;
+}
 function detectedNew(){
   const ign=new Set((data.ignoredDois||[]).map(normDoi));
   const haveD=new Set(data.publications.map(p=>normDoi(p.doi)).filter(Boolean)), haveT=new Set(data.publications.map(p=>normTitle(p.title)));
@@ -1064,7 +1074,7 @@ const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov",
 function monYear(iso){const d=iso?new Date(iso+"T12:00:00"):new Date();return isNaN(d)?"":MONTHS[d.getMonth()]+" "+d.getFullYear()}
 function newsForWork(w){const pb=workToPub(w);const j=(w.primary_location&&w.primary_location.source&&w.primary_location.source.display_name)||"";return {date:monYear(w.publication_date),text:isPreprintWork(w)?`New preprint posted${j?" on "+j.replace(/ Electronic Journal$/,""):""}: ${pb.title}`:`New paper published${j?" in "+j:""}: ${pb.title}`}}
 function autoNews(){
-  const out=detectedNew().slice(0,3).map(w=>({...newsForWork(w),auto:true}));
+  const out=detectedNew().filter(isRecentWork).slice(0,3).map(w=>({...newsForWork(w),auto:true}));
   const L=live.metrics;
   if(L&&L.cites>=50){const step=L.cites>=1000?250:L.cites>=300?100:50;const m=Math.floor(L.cites/step)*step;out.push({date:monYear(),text:`My research has now been cited ${m}+ times (OpenAlex).`,auto:true})}
   if(L&&L.h>=5) out.push({date:monYear(),text:`h-index reached ${L.h} (OpenAlex).`,auto:true});
@@ -1090,8 +1100,9 @@ function viewResearch(){
 }
 const TYPE_LAB={journal:["J","Journal articles"],conference:["C","Conference presentations"],upcoming:["UC","Upcoming conference papers"],review:["P","Preprints"]};
 function viewPubs(){
-  const counts={all:data.publications.length};
-  data.publications.forEach(x=>counts[x.type]=(counts[x.type]||0)+1);
+  const allP=[...mergedPubs(),...autoPubs().filter(a=>a.recent)];
+  const counts={all:allP.length};
+  allP.forEach(x=>counts[x.type]=(counts[x.type]||0)+1);
   return pageHead("Publications & Conferences","Peer-reviewed journal articles, conference presentations, and manuscripts in progress.")+
   `<main><div class="wrap">
     <div class="pubtools">
@@ -1106,15 +1117,14 @@ function viewPubs(){
 function pubListHtml(){
   const q=pubQuery.toLowerCase();
   const cOf=x=>live.cites[String(x.doi||"").trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//,"")]||0;
-  const list=data.publications.map((x,i)=>({...x,i})).filter(x=>(pubFilter==="all"||x.type===pubFilter)&&(!q||(x.title+x.authors+x.venue).toLowerCase().includes(q)));
-  const det=detectedNew().map(w=>({...workToPub(w)})).filter(x=>!q||(x.title+x.authors+x.venue).toLowerCase().includes(q));
-  const autoPub=(pubFilter==="all"||pubFilter==="journal")?det.filter(x=>x.type==="journal"):[];
-  const autoPre=(pubFilter==="all"||pubFilter==="review")?det.filter(x=>x.type==="review"):[];
-  if(!list.length&&!autoPub.length&&!autoPre.length) return `<p style="color:var(--muted)">No matching entries.</p>`;
+  const match=x=>!q||(x.title+x.authors+x.venue).toLowerCase().includes(q);
+  const list=mergedPubs().filter(x=>(pubFilter==="all"||x.type===pubFilter)&&match(x));
+  const autoPub=(pubFilter==="all"||pubFilter==="journal")?autoPubs().filter(a=>a.recent&&match(a)):[];
+  if(!list.length&&!autoPub.length) return `<p style="color:var(--muted)">No matching entries.</p>`;
   let out="";
   const autoBlock=(arr,title,lab)=>{if(!arr.length)return"";let o=`<div class="section"><div class="section-head"><h2>${title} <span class="livebadge"><span class="pulse"></span>Auto-detected</span></h2><span class="aside">${arr.length}</span></div>`;
     arr.forEach(x=>{o+=`<div class="pub"><div class="lab">[${lab}]</div><div><div class="ti"><a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title)}</a></div><div class="au">${boldMe(x.authors)}${x.year?` (${esc(x.year)})`:""}</div><div class="ve">${esc(x.venue)}</div><div class="lk"><a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener">DOI: ${esc(x.doi)}</a></div></div></div>`});
-    return o+`<p class="src">Found automatically via <a href="https://openalex.org" target="_blank" rel="noopener">OpenAlex</a> from works linked to my ORCID.</p></div>`};
+    return o+`<p class="src">Published in the last two months — found automatically via <a href="https://openalex.org" target="_blank" rel="noopener">OpenAlex</a> from works linked to my ORCID.</p></div>`};
   out+=autoBlock(autoPub,"Newly published","New");
   for(const t of ["journal","upcoming","conference","review"]){
     const g=list.filter(x=>x.type===t); if(!g.length) continue;
@@ -1135,7 +1145,6 @@ function pubListHtml(){
     });
     out+=`</div>`;
   }
-  out+=autoBlock(autoPre,"New preprints","Pre");
   return out;
 }
 function bindPubs(){
