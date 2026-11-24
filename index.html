@@ -500,6 +500,7 @@ main.home{padding:0 0 50px}
   .moresheet a{flex-direction:row!important;gap:12px!important;justify-content:flex-start;font-size:.95rem!important;padding:12px 14px!important}
 }
 .notice .btn:not(.ghost){color:#fff}
+.autodot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3fbf7f;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(63,191,127,.2)}
 </style>
 </head>
 <body>
@@ -790,8 +791,8 @@ function render(){
   $("#footNav").innerHTML=PAGES.map(([k,l])=>`<a href="#${k}">${l}</a>`).join("");
   $("#copy").textContent="© "+new Date().getFullYear()+" "+(p.name||"");
   $("#brandName").textContent=p.name||"";
-  const tk=data.news.map(n=>`<span><b>${esc(n.date)}</b>${esc(n.text)}</span>`).join("");
-  const nw=detectedNew().slice(0,2).map(w=>`<span><b>New paper</b>${esc(String(w.display_name||"").replace(/<[^>]+>/g,""))}</span>`).join("");
+  const tk=allNews().map(n=>`<span>${n.auto?'<i class="autodot" title="Updated automatically"></i>':""}<b>${esc(n.date)}</b>${esc(n.text)}</span>`).join("");
+  const nw="";
   const trk=$("#ticker"); trk.innerHTML=nw+tk+nw+tk;
   requestAnimationFrame(()=>{trk.style.animationDuration=Math.max(40,(trk.scrollWidth/2)/28)+"s"});
   const app=$("#app");
@@ -856,7 +857,7 @@ function sideBoxes(){
   const latestJ=pubs.find(x=>x.type==="journal");
   const box=(cls,title,thumb,text,href,more)=>`<div class="sbox ${cls}"><h4>${title}</h4><div class="sbox-body"><div class="sthumb">${thumb}</div><p>${text}</p></div><a class="sm" href="${href}">${more||"read more…"}</a></div>`;
   return `<aside class="sidebar">
-    <div class="sbox light"><h4>Latest news</h4><ul class="snews">${data.news.slice(0,4).map(n=>`<li><b>${esc(n.date)}</b> ${esc(n.text)}</li>`).join("")||"<li>No updates yet.</li>"}</ul></div>
+    <div class="sbox light"><h4>Latest news</h4><ul class="snews">${allNews().slice(0,5).map(n=>`<li>${n.auto?'<i class="autodot" title="Updated automatically"></i>':""}<b>${esc(n.date)}</b> ${esc(n.text)}</li>`).join("")||"<li>No updates yet.</li>"}</ul></div>
     ${box("dark","Research",ICONS.research,"USDOT-funded work on autonomous trucks, HazMat freight risk and travel-demand econometrics.","#research")}
     ${box("light","Publications",`<div class="spark">${miniSpark()}</div>`,latestJ?`Latest: <em>${esc(latestJ.title.length>80?latestJ.title.slice(0,78).replace(/\s+\S*$/,"")+"…":latestJ.title)}</em>`:"Journal articles and conference papers.","#publications")}
     ${box("dark","Teaching",ICONS.teaching,"Doctoral research-methods sessions and undergraduate business software support at NDSU.","#teaching")}
@@ -1033,7 +1034,7 @@ async function loadCitations(){
       when:new Date().toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})};
     live.state="ready";
   } else live.state="error";
-  const r=route(); if(r==="home"||r==="publications") render();
+  const r=route(); if(r!=="admin") render();
 }
 function normDoi(d){return String(d||"").trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//,"")}
 function normTitle(t){return String(t||"").toLowerCase().replace(/<[^>]+>/g,"").replace(/[^a-z0-9]+/g," ").trim()}
@@ -1058,6 +1059,17 @@ async function loadNewWorks(){
     if(n.length){ const rt=route(); if(rt==="publications"||rt==="home"||rt==="admin"&&adminTab==="publications") render(); }
   }catch(_){}
 }
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function monYear(iso){const d=iso?new Date(iso+"T12:00:00"):new Date();return isNaN(d)?"":MONTHS[d.getMonth()]+" "+d.getFullYear()}
+function newsForWork(w){const pb=workToPub(w);const j=(w.primary_location&&w.primary_location.source&&w.primary_location.source.display_name)||"";return {date:monYear(w.publication_date),text:`New paper published${j?" in "+j:""}: ${pb.title}`}}
+function autoNews(){
+  const out=detectedNew().slice(0,3).map(w=>({...newsForWork(w),auto:true}));
+  const L=live.metrics;
+  if(L&&L.cites>=50){const step=L.cites>=1000?250:L.cites>=300?100:50;const m=Math.floor(L.cites/step)*step;out.push({date:monYear(),text:`My research has now been cited ${m}+ times (OpenAlex).`,auto:true})}
+  if(L&&L.h>=5) out.push({date:monYear(),text:`h-index reached ${L.h} (OpenAlex).`,auto:true});
+  return out;
+}
+function allNews(){return [...autoNews(),...(data.news||[])]}
 function startLive(){loadCitations();loadNewWorks()}
 function entry(t,s,d,details,meta){
   const li=lines(details);
@@ -1331,7 +1343,7 @@ function bindAdmin(){
     const b=e.target.closest("button,[data-open]"); if(!b) return;
     const arr=data[adminTab];
     if(b.id==="addItem"){const it=clone(SCHEMA[adminTab].blank);if(adminTab==="resources")it.id=Date.now().toString(36);arr.unshift(it);openItem=0;rerenderPanel();return}
-    if(b.dataset.addnew!==undefined){const w=detectedNew()[+b.dataset.addnew];if(w){data.publications.unshift(workToPub(w));openItem=0;rerenderPanel()}return}
+    if(b.dataset.addnew!==undefined){const w=detectedNew()[+b.dataset.addnew];if(w){data.publications.unshift(workToPub(w));data.news.unshift(newsForWork(w));openItem=0;rerenderPanel()}return}
     if(b.dataset.hidenew!==undefined){const w=detectedNew()[+b.dataset.hidenew];if(w){data.ignoredDois=[...(data.ignoredDois||[]),normDoi(w.doi)];rerenderPanel()}return}
     if(b.dataset.rmfile){const [,i]=b.dataset.rmfile.split(".");const it=data.resources[+i];if(it.file)pendingDeletes.push(it.file);it.file="";it.fileSize=0;rerenderPanel();return}
     if(b.dataset.up){e.stopPropagation();const i=+b.dataset.up;[arr[i-1],arr[i]]=[arr[i],arr[i-1]];openItem=null;rerenderPanel();return}
