@@ -499,6 +499,7 @@ main.home{padding:0 0 50px}
   .moresheet.open{display:flex}
   .moresheet a{flex-direction:row!important;gap:12px!important;justify-content:flex-start;font-size:.95rem!important;padding:12px 14px!important}
 }
+.notice .btn:not(.ghost){color:#fff}
 </style>
 </head>
 <body>
@@ -790,7 +791,8 @@ function render(){
   $("#copy").textContent="© "+new Date().getFullYear()+" "+(p.name||"");
   $("#brandName").textContent=p.name||"";
   const tk=data.news.map(n=>`<span><b>${esc(n.date)}</b>${esc(n.text)}</span>`).join("");
-  const trk=$("#ticker"); trk.innerHTML=tk+tk;
+  const nw=detectedNew().slice(0,2).map(w=>`<span><b>New paper</b>${esc(String(w.display_name||"").replace(/<[^>]+>/g,""))}</span>`).join("");
+  const trk=$("#ticker"); trk.innerHTML=nw+tk+nw+tk;
   requestAnimationFrame(()=>{trk.style.animationDuration=Math.max(40,(trk.scrollWidth/2)/28)+"s"});
   const app=$("#app");
   const views={home:viewHome,research:viewResearch,publications:viewPubs,teaching:viewTeaching,gallery:viewGallery,resources:viewResources,contact:viewContact,admin:viewAdmin};
@@ -1033,7 +1035,30 @@ async function loadCitations(){
   } else live.state="error";
   const r=route(); if(r==="home"||r==="publications") render();
 }
-function startLive(){loadCitations()}
+function normDoi(d){return String(d||"").trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//,"")}
+function normTitle(t){return String(t||"").toLowerCase().replace(/<[^>]+>/g,"").replace(/[^a-z0-9]+/g," ").trim()}
+function apaName(n){const p=String(n||"").trim().split(/\s+/);if(p.length<2)return n||"";const last=p.pop();return last+", "+p.map(w=>w[0].toUpperCase()+".").join(" ")}
+function apaAuthors(list){const a=list.map(apaName);if(a.length<=1)return a.join("");return a.slice(0,-1).join(", ")+", & "+a[a.length-1]}
+function workToPub(w){
+  const b=w.biblio||{}, src=(w.primary_location&&w.primary_location.source&&w.primary_location.source.display_name)||"";
+  let venue=src; if(b.volume) venue+=`, ${b.volume}`+(b.issue?`(${b.issue})`:""); if(b.first_page) venue+=`, ${b.first_page}${b.last_page&&b.last_page!==b.first_page?"–"+b.last_page:""}`;
+  return {type:"journal",year:String(w.publication_year||""),title:String(w.display_name||w.title||"").replace(/<[^>]+>/g,""),authors:apaAuthors((w.authorships||[]).map(a=>a.author&&a.author.display_name).filter(Boolean)),venue:venue||"",doi:normDoi(w.doi),link:""};
+}
+function detectedNew(){
+  const ign=new Set((data.ignoredDois||[]).map(normDoi));
+  const haveD=new Set(data.publications.map(p=>normDoi(p.doi)).filter(Boolean)), haveT=new Set(data.publications.map(p=>normTitle(p.title)));
+  return (live.works||[]).filter(w=>{const d=normDoi(w.doi);if(!d||ign.has(d)||haveD.has(d))return false;const t=normTitle(w.display_name||w.title);return t&&!haveT.has(t)});
+}
+async function loadNewWorks(){
+  const orcid=(String(data.profile.orcid).match(/\d{4}-\d{4}-\d{4}-\d{3}[\dX]/)||[])[0]; if(!orcid) return;
+  try{
+    const r=await fetch(`https://api.openalex.org/works?filter=author.orcid:${orcid},type:article|review|book-chapter|book|preprint&sort=publication_date:desc&per_page=100&select=doi,display_name,publication_year,publication_date,authorships,primary_location,biblio,type`);
+    if(!r.ok) return; const j=await r.json(); live.works=j.results||[];
+    const n=detectedNew();
+    if(n.length){ const rt=route(); if(rt==="publications"||rt==="home"||rt==="admin"&&adminTab==="publications") render(); }
+  }catch(_){}
+}
+function startLive(){loadCitations();loadNewWorks()}
 function entry(t,s,d,details,meta){
   const li=lines(details);
   return `<div class="entry"><div><div class="t">${esc(t)}</div>${s?`<div class="s">${esc(s)}</div>`:""}</div><div class="d">${esc(d)}</div>${meta?`<div class="meta">${meta}</div>`:""}${li.length?`<ul>${li.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}</div>`;
@@ -1069,8 +1094,14 @@ function pubListHtml(){
   const q=pubQuery.toLowerCase();
   const cOf=x=>live.cites[String(x.doi||"").trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//,"")]||0;
   const list=data.publications.map((x,i)=>({...x,i})).filter(x=>(pubFilter==="all"||x.type===pubFilter)&&(!q||(x.title+x.authors+x.venue).toLowerCase().includes(q)));
-  if(!list.length) return `<p style="color:var(--muted)">No matching entries.</p>`;
+  const auto=(pubFilter==="all"||pubFilter==="journal")?detectedNew().map(workToPub).filter(x=>!q||(x.title+x.authors+x.venue).toLowerCase().includes(q)):[];
+  if(!list.length&&!auto.length) return `<p style="color:var(--muted)">No matching entries.</p>`;
   let out="";
+  if(auto.length){
+    out+=`<div class="section"><div class="section-head"><h2>Newly published <span class="livebadge"><span class="pulse"></span>Auto-detected</span></h2><span class="aside">${auto.length}</span></div>`;
+    auto.forEach((x,k)=>{out+=`<div class="pub"><div class="lab">[New]</div><div><div class="ti"><a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title)}</a></div><div class="au">${boldMe(x.authors)}${x.year?` (${esc(x.year)})`:""}</div><div class="ve">${esc(x.venue)}</div><div class="lk"><a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener">DOI: ${esc(x.doi)}</a></div></div></div>`});
+    out+=`<p class="src">Found automatically via <a href="https://openalex.org" target="_blank" rel="noopener">OpenAlex</a> from works linked to my ORCID.</p></div>`;
+  }
   for(const t of ["journal","upcoming","conference","review"]){
     const g=list.filter(x=>x.type===t); if(!g.length) continue;
     if(pubSort==="cited") g.sort((a,b)=>cOf(b)-cOf(a));
@@ -1266,7 +1297,11 @@ function panelHtml(){
   }
   const S=SCHEMA[adminTab], arr=data[adminTab];
   const isGal=adminTab==="gallery";
+  const found=adminTab==="publications"?detectedNew():[];
+  const foundHtml=found.length?`<div class="notice" style="border-left-color:#2f7a4f"><b>${found.length} new paper${found.length>1?"s":""} found on OpenAlex</b> linked to your ORCID but not yet in your list. They already show on your Publications page as "Newly published". Add them to make them permanent (you can then edit the details), or hide ones that aren't yours.
+    ${found.map((w,k)=>`<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px dashed var(--line);padding:8px 0;flex-wrap:wrap"><span style="flex:1;min-width:220px"><b>${esc(String(w.display_name||"").replace(/<[^>]+>/g,""))}</b><br><small style="color:var(--muted)">${esc(workToPub(w).venue)} · ${esc(String(w.publication_year||""))}</small></span><span style="display:flex;gap:6px"><button class="btn sm" data-addnew="${k}">Add to list</button><button class="btn ghost sm" data-hidenew="${k}">Hide</button></span></div>`).join("")}</div>`:"";
   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">${esc(S.label)}</h2>${isGal?`<label class="btn" style="cursor:pointer">+ Upload photos<input type="file" id="galIn" accept="image/*" multiple hidden></label>`:`<button class="btn" id="addItem">+ Add new</button>`}</div>
+    ${foundHtml}
     ${isGal?`<p style="color:var(--muted);font-size:.9rem">Choose one or many photos — they are resized and uploaded automatically. Then click a photo to add a caption, and press <b>Save & publish</b>. <span id="galMsg" class="status"></span></p>`:`<p style="color:var(--muted);font-size:.9rem">Click an entry to edit it. Use ↑ ↓ to change the order shown on the site.</p>`}
     ${arr.map((it,i)=>`<div class="item"><div class="item-head" data-open="${i}">${isGal&&it.thumb?`<img class="gthumb" src="${esc(imgSrc(it.thumb))}" alt="">`:""}<span class="ttl">${esc(S.title(it)||"(untitled)")}</span>
       <span class="acts"><button class="btn ghost sm" data-up="${i}" ${i===0?"disabled":""}>↑</button><button class="btn ghost sm" data-down="${i}" ${i===arr.length-1?"disabled":""}>↓</button><button class="btn danger sm" data-del="${i}">Delete</button></span></div>
@@ -1296,6 +1331,8 @@ function bindAdmin(){
     const b=e.target.closest("button,[data-open]"); if(!b) return;
     const arr=data[adminTab];
     if(b.id==="addItem"){const it=clone(SCHEMA[adminTab].blank);if(adminTab==="resources")it.id=Date.now().toString(36);arr.unshift(it);openItem=0;rerenderPanel();return}
+    if(b.dataset.addnew!==undefined){const w=detectedNew()[+b.dataset.addnew];if(w){data.publications.unshift(workToPub(w));openItem=0;rerenderPanel()}return}
+    if(b.dataset.hidenew!==undefined){const w=detectedNew()[+b.dataset.hidenew];if(w){data.ignoredDois=[...(data.ignoredDois||[]),normDoi(w.doi)];rerenderPanel()}return}
     if(b.dataset.rmfile){const [,i]=b.dataset.rmfile.split(".");const it=data.resources[+i];if(it.file)pendingDeletes.push(it.file);it.file="";it.fileSize=0;rerenderPanel();return}
     if(b.dataset.up){e.stopPropagation();const i=+b.dataset.up;[arr[i-1],arr[i]]=[arr[i],arr[i-1]];openItem=null;rerenderPanel();return}
     if(b.dataset.down){e.stopPropagation();const i=+b.dataset.down;[arr[i+1],arr[i]]=[arr[i],arr[i+1]];openItem=null;rerenderPanel();return}
@@ -1454,6 +1491,7 @@ function normalize(d){
   const out=clone(DEFAULT);
   out.profile={...out.profile,...(d.profile||{})};
   for(const k of Object.keys(SCHEMA)) if(Array.isArray(d[k])) out[k]=d[k];
+  if(Array.isArray(d.ignoredDois)) out.ignoredDois=d.ignoredDois;
   return out;
 }
 
