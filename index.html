@@ -1048,15 +1048,12 @@ function workToPub(w){
 function detectedNew(){
   const ign=new Set((data.ignoredDois||[]).map(normDoi));
   const haveD=new Set(data.publications.map(p=>normDoi(p.doi)).filter(Boolean)), haveT=new Set(data.publications.map(p=>normTitle(p.title)));
-  const PRE=/ssrn|arxiv|research ?square|preprints?\.org|medrxiv|biorxiv|osf preprints|techrxiv|engrxiv|authorea|zenodo|figshare/i;
-  return (live.works||[]).filter(w=>{const d=normDoi(w.doi);if(!d||ign.has(d)||haveD.has(d))return false;
-    const src=(w.primary_location&&w.primary_location.source&&w.primary_location.source.display_name)||"";
-    if(PRE.test(src)||/^10\.2139\/ssrn|^10\.48550\/arxiv|^10\.21203\/rs|^10\.20944\/preprints|^10\.31219\/osf|^10\.5281\/zenodo/.test(d)||w.type==="preprint") return false;const t=normTitle(w.display_name||w.title);return t&&!haveT.has(t)});
+  return (live.works||[]).filter(w=>{const d=normDoi(w.doi);if(!d||ign.has(d)||haveD.has(d))return false;const t=normTitle(w.display_name||w.title);return t&&!haveT.has(t)});
 }
 async function loadNewWorks(){
   const orcid=(String(data.profile.orcid).match(/\d{4}-\d{4}-\d{4}-\d{3}[\dX]/)||[])[0]; if(!orcid) return;
   try{
-    const r=await fetch(`https://api.openalex.org/works?filter=author.orcid:${orcid},type:article|review|book-chapter|book&sort=publication_date:desc&per_page=100&select=doi,display_name,publication_year,publication_date,authorships,primary_location,biblio,type`);
+    const r=await fetch(`https://api.openalex.org/works?filter=author.orcid:${orcid},type:article|review|book-chapter|book|preprint&sort=publication_date:desc&per_page=100&select=doi,display_name,publication_year,publication_date,authorships,primary_location,biblio,type`);
     if(!r.ok) return; const j=await r.json(); live.works=j.results||[];
     const n=detectedNew();
     if(n.length){ const rt=route(); if(rt==="publications"||rt==="home"||rt==="admin"&&adminTab==="publications") render(); }
