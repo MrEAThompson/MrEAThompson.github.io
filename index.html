@@ -690,7 +690,6 @@ const DEFAULT = {
     {type:"upcoming",authors:"Akoto, E. T., Thompson, E. A., Boadu, S., Dadson, K., & Atuobi, H. B.",year:"2027",title:"Sustainable logistics for agriculture: A systematic literature review of freight decarbonization in the Northern Great Plains",venue:"Recommended for presentation, 106th TRB Annual Meeting, Washington, D.C. TRBAM-27-05573",doi:""},
     {type:"upcoming",authors:"Akoto, E. T., Asante, B., & Thompson, E. A.",year:"2027",title:"When networks stay open but transportation fails: Shock-specific resilience in United States freight and passenger services",venue:"Recommended for presentation, 106th TRB Annual Meeting, Washington, D.C. TRBAM-27-05446",doi:""},
     {type:"upcoming",authors:"Kumi, A., Thompson, E. A., Asante, B., & Boadu, S.",year:"2027",title:"Geographical crash injury disparities in North Dakota using a hybrid neural network multinomial logit model",venue:"Recommended for presentation, 106th TRB Annual Meeting, Washington, D.C. TRBAM-27-05338",doi:""},
-    {type:"review",authors:"Thompson, E. A., & Lu, P.",year:"",title:"Towards container terminal automation: A decision-support framework for digital twin application",venue:"Under first revision at Research in Transportation Business & Management",doi:""}
   ],
   presentations:[
     {title:"Digital Twin for Logistics Fleet Management",host:"C.H. Robinson Supply Chain Team",date:"March 2026"},
@@ -735,7 +734,7 @@ const SCHEMA = {
   teaching:{label:"Teaching",title:i=>i.role,fields:[["role","Role / Course"],["institution","Institution"],["dates","Term"],["details","Details (one point per line)","textarea"]],blank:{role:"",institution:"",dates:"",details:""}},
   experience:{label:"Work Experience",title:i=>i.role+" — "+i.org,fields:[["role","Role"],["org","Organization"],["location","Location"],["dates","Dates"],["details","Details (one point per line)","textarea"]],blank:{role:"",org:"",location:"",dates:"",details:""}},
   projects:{label:"Research Projects",title:i=>i.title,fields:[["title","Project title"],["sponsor","Sponsor / Funder"],["dates","Dates"],["methods","Methods & tools"],["details","Details (one point per line)","textarea"]],blank:{title:"",sponsor:"",dates:"",methods:"",details:""}},
-  publications:{label:"Publications",title:i=>(i.year?i.year+" · ":"")+i.title,fields:[["type","Type","select",[["journal","Journal article"],["conference","Conference"],["upcoming","Upcoming conference"],["review","Under review"]]],["year","Year"],["title","Title"],["authors","Authors (your name is bolded automatically)"],["venue","Venue / Journal, volume, pages"],["doi","DOI (e.g. 10.1111/jbl.70097)"],["link","Other link (PDF, preprint)"]],blank:{type:"journal",year:"",title:"",authors:"Thompson, E. A., ",venue:"",doi:"",link:""}},
+  publications:{label:"Publications",title:i=>(i.year?i.year+" · ":"")+i.title,fields:[["type","Type","select",[["journal","Journal article"],["conference","Conference"],["upcoming","Upcoming conference"],["review","Preprints"]]],["year","Year"],["title","Title"],["authors","Authors (your name is bolded automatically)"],["venue","Venue / Journal, volume, pages"],["doi","DOI (e.g. 10.1111/jbl.70097)"],["link","Other link (PDF, preprint)"]],blank:{type:"journal",year:"",title:"",authors:"Thompson, E. A., ",venue:"",doi:"",link:""}},
   presentations:{label:"Invited Talks",title:i=>i.title,fields:[["title","Title"],["host","Host / Audience"],["date","Date"]],blank:{title:"",host:"",date:""}},
   honors:{label:"Honors & Service",title:i=>i.title,fields:[["title","Title"],["org","Organization"],["dates","Dates"],["note","Note"]],blank:{title:"",org:"",dates:"",note:""}},
   certifications:{label:"Certifications",title:i=>i.name,fields:[["name","Certification"],["issuer","Issuer"],["date","Date"]],blank:{name:"",issuer:"",date:""}},
@@ -1043,8 +1042,10 @@ function apaAuthors(list){const a=list.map(apaName);if(a.length<=1)return a.join
 function workToPub(w){
   const b=w.biblio||{}, src=(w.primary_location&&w.primary_location.source&&w.primary_location.source.display_name)||"";
   let venue=src; if(b.volume) venue+=`, ${b.volume}`+(b.issue?`(${b.issue})`:""); if(b.first_page) venue+=`, ${b.first_page}${b.last_page&&b.last_page!==b.first_page?"–"+b.last_page:""}`;
-  return {type:"journal",year:String(w.publication_year||""),title:String(w.display_name||w.title||"").replace(/<[^>]+>/g,""),authors:apaAuthors((w.authorships||[]).map(a=>a.author&&a.author.display_name).filter(Boolean)),venue:venue||"",doi:normDoi(w.doi),link:""};
+  return {type:isPreprintWork(w)?"review":"journal",year:String(w.publication_year||""),title:String(w.display_name||w.title||"").replace(/<[^>]+>/g,""),authors:apaAuthors((w.authorships||[]).map(a=>a.author&&a.author.display_name).filter(Boolean)),venue:venue||"",doi:normDoi(w.doi),link:""};
 }
+const PRE_SRC=/ssrn|arxiv|research ?square|preprints?\.org|medrxiv|biorxiv|osf|techrxiv|engrxiv|authorea|zenodo|figshare|sciencedirect preprint/i;
+function isPreprintWork(w){const src=(w.primary_location&&w.primary_location.source&&w.primary_location.source.display_name)||"";const d=normDoi(w.doi);return w.type==="preprint"||PRE_SRC.test(src)||/^10\.2139\/ssrn|^10\.48550\/arxiv|^10\.21203\/rs|^10\.20944\/preprints|^10\.31219\/osf|^10\.5281\/zenodo/.test(d)}
 function detectedNew(){
   const ign=new Set((data.ignoredDois||[]).map(normDoi));
   const haveD=new Set(data.publications.map(p=>normDoi(p.doi)).filter(Boolean)), haveT=new Set(data.publications.map(p=>normTitle(p.title)));
@@ -1061,7 +1062,7 @@ async function loadNewWorks(){
 }
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function monYear(iso){const d=iso?new Date(iso+"T12:00:00"):new Date();return isNaN(d)?"":MONTHS[d.getMonth()]+" "+d.getFullYear()}
-function newsForWork(w){const pb=workToPub(w);const j=(w.primary_location&&w.primary_location.source&&w.primary_location.source.display_name)||"";return {date:monYear(w.publication_date),text:`New paper published${j?" in "+j:""}: ${pb.title}`}}
+function newsForWork(w){const pb=workToPub(w);const j=(w.primary_location&&w.primary_location.source&&w.primary_location.source.display_name)||"";return {date:monYear(w.publication_date),text:isPreprintWork(w)?`New preprint posted${j?" on "+j.replace(/ Electronic Journal$/,""):""}: ${pb.title}`:`New paper published${j?" in "+j:""}: ${pb.title}`}}
 function autoNews(){
   const out=detectedNew().slice(0,3).map(w=>({...newsForWork(w),auto:true}));
   const L=live.metrics;
@@ -1087,14 +1088,14 @@ function viewResearch(){
     <div class="section"><div class="section-head"><h2>Peer review</h2></div><p>${esc(p.reviewing)}</p></div>
   </div></main>`;
 }
-const TYPE_LAB={journal:["J","Journal articles"],conference:["C","Conference presentations"],upcoming:["UC","Upcoming conference papers"],review:["S","Under review"]};
+const TYPE_LAB={journal:["J","Journal articles"],conference:["C","Conference presentations"],upcoming:["UC","Upcoming conference papers"],review:["P","Preprints"]};
 function viewPubs(){
   const counts={all:data.publications.length};
   data.publications.forEach(x=>counts[x.type]=(counts[x.type]||0)+1);
   return pageHead("Publications & Conferences","Peer-reviewed journal articles, conference presentations, and manuscripts in progress.")+
   `<main><div class="wrap">
     <div class="pubtools">
-      ${[["all","All"],["journal","Journal"],["conference","Conference"],["upcoming","Upcoming"],["review","Under review"]].map(([k,l])=>`<button class="chip ${pubFilter===k?"on":""}" data-f="${k}">${l} (${counts[k]||0})</button>`).join("")}
+      ${[["all","All"],["journal","Journal"],["conference","Conference"],["upcoming","Upcoming"],["review","Preprints"]].map(([k,l])=>`<button class="chip ${pubFilter===k?"on":""}" data-f="${k}">${l} (${counts[k]||0})</button>`).join("")}
       <input id="pubq" placeholder="Search title, author, or venue…" value="${esc(pubQuery)}">
       <select id="pubsort" style="width:auto"><option value="new" ${pubSort==="new"?"selected":""}>Newest first</option><option value="cited" ${pubSort==="cited"?"selected":""}>Most cited (live)</option></select>
     </div>
@@ -1106,14 +1107,15 @@ function pubListHtml(){
   const q=pubQuery.toLowerCase();
   const cOf=x=>live.cites[String(x.doi||"").trim().toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//,"")]||0;
   const list=data.publications.map((x,i)=>({...x,i})).filter(x=>(pubFilter==="all"||x.type===pubFilter)&&(!q||(x.title+x.authors+x.venue).toLowerCase().includes(q)));
-  const auto=(pubFilter==="all"||pubFilter==="journal")?detectedNew().map(workToPub).filter(x=>!q||(x.title+x.authors+x.venue).toLowerCase().includes(q)):[];
-  if(!list.length&&!auto.length) return `<p style="color:var(--muted)">No matching entries.</p>`;
+  const det=detectedNew().map(w=>({...workToPub(w)})).filter(x=>!q||(x.title+x.authors+x.venue).toLowerCase().includes(q));
+  const autoPub=(pubFilter==="all"||pubFilter==="journal")?det.filter(x=>x.type==="journal"):[];
+  const autoPre=(pubFilter==="all"||pubFilter==="review")?det.filter(x=>x.type==="review"):[];
+  if(!list.length&&!autoPub.length&&!autoPre.length) return `<p style="color:var(--muted)">No matching entries.</p>`;
   let out="";
-  if(auto.length){
-    out+=`<div class="section"><div class="section-head"><h2>Newly published <span class="livebadge"><span class="pulse"></span>Auto-detected</span></h2><span class="aside">${auto.length}</span></div>`;
-    auto.forEach((x,k)=>{out+=`<div class="pub"><div class="lab">[New]</div><div><div class="ti"><a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title)}</a></div><div class="au">${boldMe(x.authors)}${x.year?` (${esc(x.year)})`:""}</div><div class="ve">${esc(x.venue)}</div><div class="lk"><a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener">DOI: ${esc(x.doi)}</a></div></div></div>`});
-    out+=`<p class="src">Found automatically via <a href="https://openalex.org" target="_blank" rel="noopener">OpenAlex</a> from works linked to my ORCID.</p></div>`;
-  }
+  const autoBlock=(arr,title,lab)=>{if(!arr.length)return"";let o=`<div class="section"><div class="section-head"><h2>${title} <span class="livebadge"><span class="pulse"></span>Auto-detected</span></h2><span class="aside">${arr.length}</span></div>`;
+    arr.forEach(x=>{o+=`<div class="pub"><div class="lab">[${lab}]</div><div><div class="ti"><a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title)}</a></div><div class="au">${boldMe(x.authors)}${x.year?` (${esc(x.year)})`:""}</div><div class="ve">${esc(x.venue)}</div><div class="lk"><a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener">DOI: ${esc(x.doi)}</a></div></div></div>`});
+    return o+`<p class="src">Found automatically via <a href="https://openalex.org" target="_blank" rel="noopener">OpenAlex</a> from works linked to my ORCID.</p></div>`};
+  out+=autoBlock(autoPub,"Newly published","New");
   for(const t of ["journal","upcoming","conference","review"]){
     const g=list.filter(x=>x.type===t); if(!g.length) continue;
     if(pubSort==="cited") g.sort((a,b)=>cOf(b)-cOf(a));
@@ -1133,6 +1135,7 @@ function pubListHtml(){
     });
     out+=`</div>`;
   }
+  out+=autoBlock(autoPre,"New preprints","Pre");
   return out;
 }
 function bindPubs(){
