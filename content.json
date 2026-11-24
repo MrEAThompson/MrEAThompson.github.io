@@ -644,5 +644,8 @@
    "category": "Document Preparation",
    "items": "LaTeX (double-column, beamer, TikZ), Microsoft Office Suite"
   }
+ ],
+ "ignoredDois": [
+  "10.2139/ssrn.5028725"
  ]
 }
