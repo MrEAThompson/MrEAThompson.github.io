@@ -462,19 +462,32 @@
  ],
  "memberships": [
   {
+   "org": "NDSU Supply Chain Management Club",
+   "role": "President",
+   "dates": "2026 – 2027",
+   "url": "",
+   "logo": "logos/ndsu-scm-club.png"
+  },
+  {
    "org": "Council of Supply Chain Management Professionals (CSCMP)",
    "role": "Member",
-   "dates": "2026 – Present"
+   "dates": "2026 – Present",
+   "url": "https://cscmp.org",
+   "logo": "logos/cscmp.png"
   },
   {
-   "org": "Institute of Industrial & Systems Engineers (IISE)",
+   "org": "Association for Supply Chain Management (ASCM)",
    "role": "Member",
-   "dates": "2026 – Present"
+   "dates": "",
+   "url": "https://www.ascm.org",
+   "logo": "logos/ascm.png"
   },
   {
-   "org": "Transportation Research Forum (TRF)",
+   "org": "TRB Standing Technical Committee on Intermodal Freight and Truck Transportation (AT014)",
    "role": "Member",
-   "dates": "2025 – Present"
+   "dates": "",
+   "url": "https://www.trb.org",
+   "logo": "logos/trb.png"
   }
  ],
  "gallery": [
