@@ -739,7 +739,7 @@ const SCHEMA = {
   honors:{label:"Honors & Service",title:i=>i.title,fields:[["title","Title"],["org","Organization"],["dates","Dates"],["note","Note"]],blank:{title:"",org:"",dates:"",note:""}},
   certifications:{label:"Certifications",title:i=>i.name,fields:[["name","Certification"],["issuer","Issuer"],["date","Date"]],blank:{name:"",issuer:"",date:""}},
   memberships:{label:"Memberships",title:i=>i.org,fields:[["org","Organization"],["role","Role"],["dates","Dates"]],blank:{org:"",role:"",dates:""}},
-  resources:{label:"Resources",title:i=>(RTYPE[i.type]||"Item")+" · "+(i.title||"(untitled)"),fields:[["type","Type","select",RTYPES],["date","Date (e.g. Nov 2026)"],["title","Title"],["file","Attached file (PDF, PowerPoint, Word, etc.)","file"],["link","External link (optional — e.g. SlideShare, YouTube, OSF, GitHub)"],["description","Short description","textarea",3],["body","Full write-up (optional) — shown as a readable article on the site. Use ## for headings, **bold**, *italic*, - for bullet lists, [text](https://link)","textarea",12]],blank:{type:"slides",date:"",title:"",file:"",fileSize:0,link:"",description:"",body:""}},
+  resources:{label:"Resources",title:i=>(RTYPE[i.type]||"Item")+" · "+(i.title||"(untitled)"),fields:[["type","Type","select",RTYPES],["date","Date (e.g. Nov 2026)"],["title","Title"],["authors","Authors (separate with semicolons, e.g. Emmanuel Anu Thompson; Pan Lu — leave blank if only you)"],["file","Attached file (PDF, PowerPoint, Word, etc.)","file"],["link","External link (optional — e.g. SlideShare, YouTube, OSF, GitHub)"],["description","Short description","textarea",3],["body","Full write-up (optional) — shown as a readable article on the site. Use ## for headings, **bold**, *italic*, - for bullet lists, [text](https://link)","textarea",12]],blank:{type:"slides",date:"",title:"",file:"",fileSize:0,link:"",description:"",body:""}},
   gallery:{label:"Gallery",title:i=>i.caption||"(no caption)",fields:[["caption","Caption"],["date","Date or event (optional)"],["album","Album (optional, e.g. Conferences, Fieldwork)"]],blank:{}},
   skills:{label:"Skills",title:i=>i.category,fields:[["category","Category"],["items","Items (comma-separated)","textarea"]],blank:{category:"",items:""}}
 };
@@ -1193,12 +1193,79 @@ function viewResources(){
     ${list.length?`<div class="rlist">${list.map(x=>{
       const btns=[];
       if(x.body) btns.push(`<a class="btn sm" href="#read-${esc(x.id||"")}">Read</a>`);
+      if(x.id&&x.title) btns.push(`<a class="btn ghost sm" href="${esc(resPath(x))}" title="Permanent page you can share or cite">Permalink</a>`);
       if(x.file){const ext=fileExt(x.file);btns.push(`<a class="btn ${x.body?"ghost ":""}sm" href="${esc(x.file)}" target="_blank" rel="noopener">${ext==="PDF"?"View PDF":"Download "+ext}</a>`)}
       if(safeUrl(x.link)) btns.push(`<a class="btn ghost sm" href="${esc(x.link)}" target="_blank" rel="noopener">Open link ↗</a>`);
       return `<article class="ritem">${resIcon(x.type)}<div class="rbody"><div class="rmeta">${esc(RTYPE[x.type]||"Resource")}${x.date?` · ${esc(x.date)}`:""}${x.file?` · ${fileExt(x.file)}${x.fileSize?" "+fmtSize(x.fileSize):""}`:""}</div>
         <h3>${x.body?`<a href="#read-${esc(x.id||"")}">${esc(x.title||"Untitled")}</a>`:esc(x.title||"Untitled")}</h3>${x.description?`<p>${esc(x.description)}</p>`:""}<div class="rbtns">${btns.join("")}</div></div></article>`}).join("")}</div>`
       :`<div class="notice" style="text-align:center;padding:40px">📂 Slides and write-ups coming soon.</div>`}
   </div></main>`;
+}
+function siteBase(){const c=document.querySelector('link[rel="canonical"]');return (c&&c.href?c.href:location.origin+"/").replace(/\/?$/,"/")}
+function slugify(t){return String(t||"resource").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70)||"resource"}
+function resPath(r){return `r/${slugify(r.title)}-${r.id}.html`}
+function resAuthors(r){return String(r.authors||"").split(";").map(a=>a.trim()).filter(Boolean).concat(r.authors?[]:[data.profile.name])}
+function resYear(r){return (String(r.date||"").match(/(19|20)\d{2}/)||[])[0]||""}
+function staticResourcePage(r){
+  const base=siteBase(), url=base+resPath(r), pdf=r.file?base+r.file:"", p=data.profile, au=resAuthors(r), yr=resYear(r);
+  const typeName=RTYPE[r.type]||"Resource", desc=(r.description||`${typeName} by ${au.join(", ")}${yr?" ("+yr+")":""}.`).slice(0,300);
+  const meta=[`<meta name="citation_title" content="${esc(r.title)}">`,...au.map(a=>`<meta name="citation_author" content="${esc(a)}">`),
+    yr?`<meta name="citation_publication_date" content="${yr}">`:"", pdf&&/\.pdf$/i.test(pdf)?`<meta name="citation_pdf_url" content="${esc(pdf)}">`:"",
+    `<meta name="citation_abstract_html_url" content="${esc(url)}">`, r.type==="report"?`<meta name="citation_technical_report_institution" content="${esc(p.affiliation||"")}">`:"",
+    r.type==="paper"?`<meta name="citation_publisher" content="${esc(p.affiliation||"")}">`:""].filter(Boolean).join("\n");
+  const ld={"@context":"https://schema.org","@type":r.type==="slides"?"PresentationDigitalDocument":r.type==="data"?"Dataset":r.type==="article"?"Article":"ScholarlyArticle","name":r.title,"headline":r.title,"author":au.map(a=>({"@type":"Person","name":a})),"datePublished":yr||undefined,"description":desc,"url":url,"encoding":pdf?{"@type":"MediaObject","contentUrl":pdf}:undefined,"isPartOf":{"@type":"WebSite","name":p.name,"url":base}};
+  const btn=(h,t,g)=>`<a class="b${g?" g":""}" href="${esc(h)}">${t}</a>`;
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(r.title)} — ${esc(p.name)}</title>
+<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(url)}">
+${meta}
+<meta property="og:type" content="article"><meta property="og:title" content="${esc(r.title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g,"\\u003c")}<\/script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0a2f4b;font:17px/1.65 'Source Sans 3',system-ui,sans-serif;color:#1c2230}
+.top{background:linear-gradient(180deg,#0f5d8c,#0a4a72);color:#fff;padding:22px 24px}.top a{color:#fff;text-decoration:none;font-family:Fraunces,serif;font-size:1.4rem}
+.top small{display:block;letter-spacing:.14em;text-transform:uppercase;font-size:.7rem;color:#cfe0ee;margin-top:2px}
+main{max-width:780px;margin:0 auto;background:#faf8f4;padding:34px 40px 44px;min-height:60vh}
+.k{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:#a8781c;font-weight:700}
+h1{font-family:Fraunces,serif;color:#15293f;font-size:2rem;line-height:1.2;margin:.3em 0}
+.au{color:#1f3a5f;font-weight:600}.d{color:#5d6577;font-size:1.05rem}
+.b{display:inline-block;background:#1f3a5f;color:#fff;text-decoration:none;padding:9px 16px;border-radius:6px;font-weight:600;margin:6px 8px 0 0}.b.g{background:#fff;color:#1f3a5f;border:1px solid #1f3a5f}
+.body h2{font-family:Fraunces,serif;color:#15293f}.body a{color:#1f3a5f}
+footer{max-width:780px;margin:0 auto;color:#c9d3e2;font-size:.85rem;padding:16px 40px}footer a{color:#e6ecf4}
+@media(max-width:700px){main{padding:22px 16px}h1{font-size:1.5rem}}</style></head>
+<body><div class="top"><a href="${esc(base)}">${esc(p.name)}<small>Transportation · Supply Chain · Logistics</small></a></div>
+<main><article>
+<div class="k">${esc(typeName)}${r.date?" · "+esc(r.date):""}</div>
+<h1>${esc(r.title)}</h1>
+<div class="au">${au.map(esc).join(", ")}</div>
+${r.description?`<p class="d">${esc(r.description)}</p>`:""}
+<p>${pdf?btn(pdf,/\.pdf$/i.test(pdf)?"View PDF":"Download file"):""}${safeUrl(r.link)?btn(r.link,"Open link ↗",1):""}${btn(base+"#resources","All resources",1)}</p>
+${r.body?`<div class="body">${md(r.body)}</div>`:""}
+</article></main>
+<footer>© ${new Date().getFullYear()} ${esc(p.name)} · <a href="${esc(base)}">${esc(base.replace(/^https?:\/\//,"").replace(/\/$/,""))}</a></footer>
+</body></html>
+`;
+}
+function sitemapXml(){const base=siteBase(),today=new Date().toISOString().slice(0,10);
+  const urls=[`  <url><loc>${base}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`]
+    .concat((data.resources||[]).filter(r=>r.id&&r.title).map(r=>`  <url><loc>${base+resPath(r)}</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>`))
+    .concat((data.resources||[]).filter(r=>r.id&&r.title&&/\.pdf$/i.test(r.file||"")).map(r=>`  <url><loc>${base+r.file}</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>`));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`}
+function buildStaticFiles(){const f={};(data.resources||[]).filter(r=>r.id&&r.title).forEach(r=>f[resPath(r)]=staticResourcePage(r));f["sitemap.xml"]=sitemapXml();return f}
+function utf8b64(str){return b64(str)}
+async function publishStatic(){
+  const files=buildStaticFiles();
+  for(const [path,html] of Object.entries(files)){
+    let sha, same=false;
+    try{const f=await ghApi("/contents/"+path+"?ref="+encodeURIComponent(gh.branch)+"&t="+Date.now(),{cache:"no-store"});sha=f.sha;same=fromB64(f.content).replace(/<lastmod>[^<]*<\/lastmod>/,"")===html.replace(/<lastmod>[^<]*<\/lastmod>/,"")}catch(e){if(e.status!==404)throw e}
+    if(same) continue;
+    await ghApi("/contents/"+path,{method:"PUT",body:JSON.stringify({message:"Update resource page",content:utf8b64(html),branch:gh.branch,...(sha?{sha}:{})})});
+  }
+  try{const list=await ghApi("/contents/r?ref="+encodeURIComponent(gh.branch));
+    for(const it of list) if(it.type==="file"&&!files[it.path]) await ghApi("/contents/"+it.path,{method:"DELETE",body:JSON.stringify({message:"Remove old resource page",sha:it.sha,branch:gh.branch})});
+  }catch(_){}
 }
 function md(src){
   const inline=t=>esc(t).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -1505,6 +1572,7 @@ async function save(force){
     const json=JSON.stringify(data,null,1);
     const res=await ghApi("/contents/content.json",{method:"PUT",body:JSON.stringify({message:"Update site content",content:b64(json),branch:gh.branch,...(sha?{sha}:{})})});
     loadedSha=res.content&&res.content.sha; saved=JSON.stringify(data);
+    try{setStatus("Saved — updating resource pages for search engines…","dirty");await publishStatic()}catch(e){console.warn("static pages",e)}
     const still=new Set([...(data.gallery||[]).flatMap(g=>[g.src,g.thumb]),...(data.resources||[]).map(r=>r.file)]);
     for(const p of pendingDeletes.splice(0)){ if(still.has(p)) continue; try{const f=await ghApi("/contents/"+p+"?ref="+encodeURIComponent(gh.branch));await ghApi("/contents/"+p,{method:"DELETE",body:JSON.stringify({message:"Remove gallery photo",sha:f.sha,branch:gh.branch})})}catch(_){} }
     setStatus("Saved — the public site updates in 1–2 minutes","ok");
