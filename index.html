@@ -742,7 +742,7 @@ const DEFAULT = {
 };
 
 /* ===================== ADMIN SCHEMA ===================== */
-const RTYPES=[["slides","Slides / presentation"],["report","Technical report"],["paper","Working paper / preprint"],["poster","Poster"],["article","Article / blog write-up"],["data","Dataset / code"],["other","Other"]];
+const RTYPES=[["whitepaper","White paper"],["newsletter","Newsletter"],["slides","Slides / presentation"],["report","Technical report"],["paper","Working paper / preprint"],["poster","Poster"],["article","Article / blog write-up"],["data","Dataset / code"],["other","Other"]];
 const RTYPE=Object.fromEntries(RTYPES.map(([k,l])=>[k,l.split(" /")[0]]));
 const SCHEMA = {
   news:{label:"News & Updates",title:i=>i.text,fields:[["date","Date"],["text","Update","textarea"]],blank:{date:"",text:""}},
@@ -755,7 +755,7 @@ const SCHEMA = {
   honors:{label:"Honors & Service",title:i=>i.title,fields:[["title","Title"],["org","Organization"],["dates","Dates"],["note","Note"]],blank:{title:"",org:"",dates:"",note:""}},
   certifications:{label:"Certifications",title:i=>i.name,fields:[["name","Certification"],["issuer","Issuer"],["date","Date"]],blank:{name:"",issuer:"",date:""}},
   memberships:{label:"Memberships",title:i=>i.org,fields:[["org","Organization"],["role","Position (e.g. President, Member)"],["dates","Dates (optional)"],["url","Organization website (optional)"],["logo","Logo","logo"]],blank:{org:"",role:"Member",dates:"",url:"",logo:""}},
-  resources:{label:"Resources",title:i=>(RTYPE[i.type]||"Item")+" · "+(i.title||"(untitled)"),fields:[["type","Type","select",RTYPES],["date","Date (e.g. Nov 2026)"],["title","Title"],["authors","Authors (separate with semicolons, e.g. Emmanuel Anu Thompson; Pan Lu — leave blank if only you)"],["file","Attached file (PDF, PowerPoint, Word, etc.)","file"],["link","External link (optional — e.g. SlideShare, YouTube, OSF, GitHub)"],["description","Short description","textarea",3],["body","Full write-up (optional) — shown as a readable article on the site. Use ## for headings, **bold**, *italic*, - for bullet lists, [text](https://link)","textarea",12]],blank:{type:"slides",date:"",title:"",file:"",fileSize:0,link:"",description:"",body:""}},
+  resources:{label:"Resources",title:i=>(RTYPE[i.type]||"Item")+" · "+(i.title||"(untitled)"),fields:[["type","Type","select",RTYPES],["date","Date (e.g. Nov 2026)"],["title","Title"],["number","Report or issue number (optional, e.g. UGPTI WP-2026-01 or Issue 3)"],["authors","Authors (separate with semicolons, e.g. Emmanuel Anu Thompson; Pan Lu — leave blank if only you)"],["file","Attached file (PDF, PowerPoint, Word, etc.)","file"],["link","External link (optional — e.g. SlideShare, YouTube, OSF, GitHub)"],["description","Short description","textarea",3],["body","Full write-up (optional) — shown as a readable article on the site. Use ## for headings, **bold**, *italic*, - for bullet lists, [text](https://link)","textarea",12]],blank:{type:"slides",date:"",title:"",file:"",fileSize:0,link:"",description:"",body:""}},
   gallery:{label:"Gallery",title:i=>i.caption||"(no caption)",fields:[["caption","Caption"],["date","Date or event (optional)"],["album","Album (optional, e.g. Conferences, Fieldwork)"]],blank:{}},
   skills:{label:"Skills",title:i=>i.category,fields:[["category","Category"],["items","Items (comma-separated)","textarea"]],blank:{category:"",items:""}}
 };
@@ -1196,10 +1196,10 @@ function viewCV(){
   </div></main>`;
 }
 let resType="all";
-const RCOL={slides:"#1f5f8f",report:"#5b4a8b",paper:"#2f7a4f",poster:"#a8781c",article:"#8a3b3b",data:"#3a6f7a",other:"#5d6577"};
+const RCOL={whitepaper:"#14324f",newsletter:"#b5532f",slides:"#1f5f8f",report:"#5b4a8b",paper:"#2f7a4f",poster:"#a8781c",article:"#8a3b3b",data:"#3a6f7a",other:"#5d6577"};
 function fmtSize(b){if(!b)return"";return b>1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB"}
 function fileExt(p){return (String(p||"").split(".").pop()||"").toUpperCase()}
-function resIcon(t){const c=RCOL[t]||RCOL.other;const g={slides:'<rect x="5" y="7" width="22" height="15" rx="2"/><path d="M16 22v5M11 27h10"/>',report:'<path d="M9 4h11l5 5v19H9z"/><path d="M13 14h8M13 18h8M13 22h5"/>',paper:'<path d="M9 4h11l5 5v19H9z"/><path d="M20 4v5h5"/>',poster:'<rect x="7" y="4" width="18" height="24" rx="1"/><path d="M11 10h10M11 14h6"/><circle cx="16" cy="21" r="3"/>',article:'<path d="M6 7h20M6 12h20M6 17h14M6 22h17"/>',data:'<ellipse cx="16" cy="8" rx="9" ry="3"/><path d="M7 8v16c0 1.7 4 3 9 3s9-1.3 9-3V8M7 16c0 1.7 4 3 9 3s9-1.3 9-3"/>',other:'<path d="M9 4h11l5 5v19H9z"/>'}[t]||'';return `<span class="ricon" style="background:${c}"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${g}</svg></span>`}
+function resIcon(t){const c=RCOL[t]||RCOL.other;const g={whitepaper:'<path d="M9 4h11l5 5v19H9z"/><path d="M20 4v5h5"/><path d="M13 15h8M13 19h8M13 23h6"/><circle cx="13" cy="10" r="1.5"/>',newsletter:'<rect x="5" y="7" width="22" height="18" rx="2"/><path d="M9 12h8M9 16h14M9 20h14"/><rect x="19" y="10" width="5" height="4"/>',slides:'<rect x="5" y="7" width="22" height="15" rx="2"/><path d="M16 22v5M11 27h10"/>',report:'<path d="M9 4h11l5 5v19H9z"/><path d="M13 14h8M13 18h8M13 22h5"/>',paper:'<path d="M9 4h11l5 5v19H9z"/><path d="M20 4v5h5"/>',poster:'<rect x="7" y="4" width="18" height="24" rx="1"/><path d="M11 10h10M11 14h6"/><circle cx="16" cy="21" r="3"/>',article:'<path d="M6 7h20M6 12h20M6 17h14M6 22h17"/>',data:'<ellipse cx="16" cy="8" rx="9" ry="3"/><path d="M7 8v16c0 1.7 4 3 9 3s9-1.3 9-3V8M7 16c0 1.7 4 3 9 3s9-1.3 9-3"/>',other:'<path d="M9 4h11l5 5v19H9z"/>'}[t]||'';return `<span class="ricon" style="background:${c}"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${g}</svg></span>`}
 function viewResources(){
   const all=(data.resources||[]).filter(x=>x&&(x.title||x.file||x.body));
   const types=RTYPES.filter(([k])=>all.some(x=>x.type===k));
@@ -1213,7 +1213,7 @@ function viewResources(){
       if(x.id&&x.title) btns.push(`<a class="btn ghost sm" href="${esc(resPath(x))}" title="Permanent page you can share or cite">Permalink</a>`);
       if(x.file){const ext=fileExt(x.file);btns.push(`<a class="btn ${x.body?"ghost ":""}sm" href="${esc(x.file)}" target="_blank" rel="noopener">${ext==="PDF"?"View PDF":"Download "+ext}</a>`)}
       if(safeUrl(x.link)) btns.push(`<a class="btn ghost sm" href="${esc(x.link)}" target="_blank" rel="noopener">Open link ↗</a>`);
-      return `<article class="ritem">${resIcon(x.type)}<div class="rbody"><div class="rmeta">${esc(RTYPE[x.type]||"Resource")}${x.date?` · ${esc(x.date)}`:""}${x.file?` · ${fileExt(x.file)}${x.fileSize?" "+fmtSize(x.fileSize):""}`:""}</div>
+      return `<article class="ritem">${resIcon(x.type)}<div class="rbody"><div class="rmeta">${esc(RTYPE[x.type]||"Resource")}${x.number?` · ${esc(x.number)}`:""}${x.date?` · ${esc(x.date)}`:""}${x.file?` · ${fileExt(x.file)}${x.fileSize?" "+fmtSize(x.fileSize):""}`:""}</div>
         <h3>${x.body?`<a href="#read-${esc(x.id||"")}">${esc(x.title||"Untitled")}</a>`:esc(x.title||"Untitled")}</h3>${x.description?`<p>${esc(x.description)}</p>`:""}<div class="rbtns">${btns.join("")}</div></div></article>`}).join("")}</div>`
       :`<div class="notice" style="text-align:center;padding:40px">📂 Slides and write-ups coming soon.</div>`}
   </div></main>`;
@@ -1226,11 +1226,13 @@ function resYear(r){return (String(r.date||"").match(/(19|20)\d{2}/)||[])[0]||""
 function staticResourcePage(r){
   const base=siteBase(), url=base+resPath(r), pdf=r.file?base+r.file:"", p=data.profile, au=resAuthors(r), yr=resYear(r);
   const typeName=RTYPE[r.type]||"Resource", desc=(r.description||`${typeName} by ${au.join(", ")}${yr?" ("+yr+")":""}.`).slice(0,300);
-  const meta=[`<meta name="citation_title" content="${esc(r.title)}">`,...au.map(a=>`<meta name="citation_author" content="${esc(a)}">`),
+  const scholarly=r.type!=="newsletter"&&r.type!=="slides";
+  const meta=!scholarly?"":[`<meta name="citation_title" content="${esc(r.title)}">`,...au.map(a=>`<meta name="citation_author" content="${esc(a)}">`),
     yr?`<meta name="citation_publication_date" content="${yr}">`:"", pdf&&/\.pdf$/i.test(pdf)?`<meta name="citation_pdf_url" content="${esc(pdf)}">`:"",
-    `<meta name="citation_abstract_html_url" content="${esc(url)}">`, r.type==="report"?`<meta name="citation_technical_report_institution" content="${esc(p.affiliation||"")}">`:"",
+    `<meta name="citation_abstract_html_url" content="${esc(url)}">`, (r.type==="report"||r.type==="whitepaper")?`<meta name="citation_technical_report_institution" content="${esc(p.affiliation||"")}">`:"",
+    r.number&&(r.type==="report"||r.type==="whitepaper")?`<meta name="citation_technical_report_number" content="${esc(r.number)}">`:"",
     r.type==="paper"?`<meta name="citation_publisher" content="${esc(p.affiliation||"")}">`:""].filter(Boolean).join("\n");
-  const ld={"@context":"https://schema.org","@type":r.type==="slides"?"PresentationDigitalDocument":r.type==="data"?"Dataset":r.type==="article"?"Article":"ScholarlyArticle","name":r.title,"headline":r.title,"author":au.map(a=>({"@type":"Person","name":a})),"datePublished":yr||undefined,"description":desc,"url":url,"encoding":pdf?{"@type":"MediaObject","contentUrl":pdf}:undefined,"isPartOf":{"@type":"WebSite","name":p.name,"url":base}};
+  const ld={"@context":"https://schema.org","@type":r.type==="newsletter"?"NewsArticle":r.type==="whitepaper"?"Report":r.type==="slides"?"PresentationDigitalDocument":r.type==="data"?"Dataset":r.type==="article"?"Article":"ScholarlyArticle","name":r.title,"headline":r.title,"author":au.map(a=>({"@type":"Person","name":a})),"datePublished":yr||undefined,"description":desc,"url":url,"encoding":pdf?{"@type":"MediaObject","contentUrl":pdf}:undefined,"isPartOf":{"@type":"WebSite","name":p.name,"url":base}};
   const btn=(h,t,g)=>`<a class="b${g?" g":""}" href="${esc(h)}">${t}</a>`;
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1254,7 +1256,7 @@ footer{max-width:780px;margin:0 auto;color:#c9d3e2;font-size:.85rem;padding:16px
 @media(max-width:700px){main{padding:22px 16px}h1{font-size:1.5rem}}</style></head>
 <body><div class="top"><a href="${esc(base)}">${esc(p.name)}<small>Transportation · Supply Chain · Logistics</small></a></div>
 <main><article>
-<div class="k">${esc(typeName)}${r.date?" · "+esc(r.date):""}</div>
+<div class="k">${esc(typeName)}${r.number?" · "+esc(r.number):""}${r.date?" · "+esc(r.date):""}</div>
 <h1>${esc(r.title)}</h1>
 <div class="au">${au.map(esc).join(", ")}</div>
 ${r.description?`<p class="d">${esc(r.description)}</p>`:""}
